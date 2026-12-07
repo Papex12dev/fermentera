@@ -213,8 +213,13 @@ h2{font-size:24px;font-weight:700}
   </div>
 
   <section aria-labelledby="h-ferm">
-    <div class="shead"><h2 id="h-ferm">¿24, 48 o 72 horas?</h2><span class="when">Fermentación en heladera</span></div>
+    <div class="shead"><h2 id="h-ferm">¿Cuántas horas de fermentación?</h2><span class="when">En heladera o el mismo día</span></div>
     <div class="ferm" id="ferm"></div>
+    <div class="controls">
+      <div class="field"><label for="bake">O elegí cuándo comer (primera pizza)</label>
+        <div class="inrow"><input id="bake" type="datetime-local" step="900"><button type="button" class="mini" id="bakeClear">Quitar</button></div></div>
+    </div>
+    <p class="hint" id="h_ferm"></p>
   </section>
 
   <div class="calc" aria-labelledby="h-calc">
@@ -235,6 +240,11 @@ h2{font-size:24px;font-weight:700}
       <div class="field"><label for="waterT">Agua de la expendedora (°C)</label>
         <input id="waterT" type="number" inputmode="decimal" min="1" max="35" step="0.5" placeholder="Ej.: 8">
         <p class="hint" id="h_waterT"></p></div>
+      <div class="field"><label for="old">Masa vieja para sumar (g)</label>
+        <input id="old" type="number" inputmode="decimal" min="0" max="5000" step="10" placeholder="0">
+        <p class="hint" id="h_old"></p></div>
+      <div class="field"><label for="oldDays">Días que tiene la masa vieja</label>
+        <input id="oldDays" type="number" inputmode="numeric" min="0" max="30" step="1" placeholder="Ej.: 3"></div>
     </div>
     <div class="field"><span class="lbl">Amasado</span>
       <div class="seg" role="group" aria-label="Cómo amasás">
@@ -309,7 +319,12 @@ if(S.seed4!=="p2"){
   if(String(S.prueba)==="1"){S.prueba=2;S.checks={};S.fields={};S.rate={};S.notas="";}
   S.start="2026-11-07T20:00";S.ferm=24;S.calc.hyd=62;S.seed4="p2";save();
 }
-if(![24,48,72].includes(S.ferm))S.ferm=48;
+if(!(S.ferm>0))S.ferm=48;
+/* 7/12: masa nueva con masa vieja de 7 días, para comer hoy a las 21:00 (una sola vez por navegador) */
+if(S.seed7!=="vieja-dic7"){
+  S.prueba=(parseInt(S.prueba,10)||0)+1;S.checks={};S.fields={};S.rate={};S.notas="";
+  S.start="2026-12-07T17:30";S.bake="2026-12-07T21:00";S.old="300";S.oldDays="7";S.seed7="vieja-dic7";save();
+}
 if(!FLOURS[S.flour])S.flour="pizzuti";
 /* Llegó la amasadora espiral Gastrobras GAE-10: pasa a ser la opción por defecto (una sola vez por navegador) */
 if(S.seed5!=="gae10"){S.method="espiral";S.seed5="gae10";save();}
@@ -341,14 +356,22 @@ const FERM={
 
 /* Plan: todo sale de la hora de inicio, las horas de frío y el clima.
    Temperatura de masa objetivo 23 °C: agua = 3×23 − 2×ambiente − 3 (fricción del amasado a mano). */
+/* Horas de fermentación: las de la tarjeta elegida o, si se eligió cuándo comer, la diferencia con el inicio.
+   Menos de 12 h = mismo día, a temperatura ambiente y sin heladera. */
+const fermH=()=>{if(S.bake){const h=(parse(S.bake)-parse(S.start))/3.6e6;if(h>0)return Math.round(h*4)/4;}return S.ferm;};
+const fmtH=h=>{const H=Math.floor(h),m=Math.round((h-H)*60);return m?`${H} h ${m} min`:`${H} h`;};
+const fermLabel=()=>`${fmtH(PL.H)} ${PL.amb?"el mismo día":"en frío"}`;
 function plan(){
   const st=parse(S.start);
   const k=parseFloat(String(S.kitchen).replace(",","."));
   const fcMix=tempAt(st);
   const room=!isNaN(k)?k:(fcMix!=null?fcMix:27);
   const roomSrc=!isNaN(k)?"medida":(fcMix!=null?"pronóstico":"sin pronóstico, estimada");
-  const P0=room<=26?60:room<=30?45:30;
-  const bake=add(st,S.ferm*60);
+  const H=fermH(),amb=H<12;
+  const bake=S.bake&&parse(S.bake)>st?parse(S.bake):add(st,Math.round(H*60));
+  const ex=S.flour==="ersa"?30:0;
+  /* Mismo día: un tercio del tiempo con la masa en bloque y el resto en bollos (apretto). */
+  const P0=amb?clamp(Math.round((H*60-45-ex)*0.35/15)*15,30,120):(room<=26?60:room<=30?45:30);
   const fcOut=tempAt(add(bake,-120));
   const tOut=fcOut!=null?fcOut:room;
   const A0=(tOut<=22?150:tOut<=26?120:tOut<=30?90:60)+(S.flour==="ersa"?30:0);
@@ -363,8 +386,9 @@ function plan(){
     else if(dt<29){P=15;A=Math.max(45,A0-30);lvl="caliente";}
     else{P=0;A=Math.max(45,A0-60);lvl="muy";}
   }
-  const fridgeIn=add(st,45+(S.flour==="ersa"?30:0)+P);
-  const out=add(bake,-A),oven=add(bake,-30);
+  const fridgeIn=add(st,45+ex+P);
+  if(amb)A=Math.max(0,Math.round((bake-fridgeIn)/60000));
+  const out=amb?fridgeIn:add(bake,-A),oven=add(bake,-30);
   /* Fricción: a mano la masa sube ~3 °C; la amasadora espiral la calienta ~9 °C. */
   const F=S.method==="espiral"?9:3;
   const target=clamp(Math.round(69-2*room-F),2,20);
@@ -372,7 +396,7 @@ function plan(){
   const wm=parseFloat(String(S.waterT||"").replace(",","."));
   const disp=!isNaN(wm)&&wm>0&&wm<40;
   const tap=disp?Math.round(wm*2)/2:clamp(Math.round(room),18,32);
-  return {st,room,roomSrc,disp,F,P,P0,A0,dt,lvl,fridgeIn,bake,tOut,outSrc:fcOut!=null?"pronóstico":"estimada",A,out,oven,target,tap};
+  return {st,room,roomSrc,disp,H,amb,F,P,P0,A0,dt,lvl,fridgeIn,bake,tOut,outSrc:fcOut!=null?"pronóstico":"estimada",A,out,oven,target,tap};
 }
 let PL=plan();
 
@@ -382,19 +406,27 @@ const dec=x=>x.toLocaleString("es-PY",{minimumFractionDigits:1,maximumFractionDi
 function calc(){
   const c=S.calc,raw=c.size-2,k=(raw/33)**2;
   const ball=r5(270*k);
-  const base={24:0.003,48:0.0015,72:0.001}[S.ferm];
-  const pct=base*(c.fridge==="frio"?1:0.67);          // levadura fresca sobre harina
+  /* Masa vieja: bollos que sobraron. Se descuentan su harina, agua y sal de la receta. */
+  const oldG=Math.max(0,parseFloat(String(S.old||"").replace(",","."))||0);
+  /* Levadura fresca sobre harina. En frío: 0,3% a 24 h, 0,15% a 48 h, 0,1% a 72 h (inversa a las horas).
+     Mismo día: 0,3% a 8 h y 24 °C; más poca hora o menos calor, más levadura. La masa vieja aporta, así que baja 20%. */
+  const h=Math.max(2,PL.H);
+  let pct=PL.amb?0.003*Math.pow(8/h,1.5)*Math.pow(2,(24-PL.room)/8):0.003*24/clamp(h,12,96);
+  if(oldG>0)pct*=0.8;
+  pct=clamp(pct,0.0008,0.02)*(PL.amb||c.fridge==="frio"?1:0.67);
   const yPct=c.yeast==="seca"?pct/3:pct;
-  const dough=ball*c.n*1.03;                           // 3% de merma (bowl, manos)
-  const flour=r5(dough/(1+c.hyd/100+0.028+yPct));
-  const yeast=Math.max(0.1,Math.round(flour*yPct*10)/10);
-  const water=r5(flour*c.hyd/100);
+  const doughTot=ball*c.n*1.03;                        // 3% de merma (bowl, manos)
+  const flourTot=r5(doughTot/(1+c.hyd/100+0.028+yPct));
+  const oF=oldG/(1+c.hyd/100+0.028),oW=oF*c.hyd/100,oS=oF*0.028;
+  const flour=Math.max(0,r5(flourTot-oF));
+  const yeast=Math.max(0.1,Math.round(flourTot*yPct*10)/10);
+  const water=Math.max(0,r5(flourTot*c.hyd/100-oW));
   /* Hielo: cuenta dentro del agua total; derretir 1 g de hielo enfría como 80 g·°C. */
   let iceG=PL.tap>PL.target?water*(PL.tap-PL.target)/(PL.tap+80):0;
   const cubes=Math.round(iceG/c.cube);iceG=Math.min(cubes*c.cube,water);
   const liq=water-iceG;
-  const tf=Math.round((liq*PL.tap-iceG*80)/water);
-  return {size:c.size,raw,n:c.n,hyd:c.hyd,ball,flour,water,salt:Math.round(flour*0.028),yeast,
+  const tf=water?Math.round((liq*PL.tap-iceG*80)/water):PL.tap;
+  return {size:c.size,raw,n:c.n,hyd:c.hyd,ball,flour,flourTot,doughTot:Math.round(ball*c.n),oldG,oF,oW,water,salt:Math.max(0,Math.round(flourTot*0.028-oS)),yeast,pct,
     yeastName:c.yeast==="seca"?"levadura seca instantánea":"levadura fresca",
     t1:r5(flour/3),t3:flour-2*r5(flour/3),dough:Math.round(ball*c.n),
     tom:r5(80*k),mozz:r5(120*k),cubes,iceG,liq,tf,warm:PL.target>PL.tap+1};
@@ -461,15 +493,26 @@ function ersaSteps(base){
     :["m1","m2","x0","x1h","x2","x3h","x4h","m9","m11","m12","m13","m14","m15"];
   return ids.map(id=>X[id]||by(id)).filter(Boolean);
 }
+/* Masa vieja: va con la levadura. Mismo día: los bollos quedan en la cocina en vez de la heladera. */
+const OLD={id:"o1",t:()=>`La masa vieja: ${g(C.oldG)}`,ill:"levadura",d:()=>{
+  const fria=" Si viene fría de la heladera, mejor: ayuda a que la masa no se caliente.";
+  if(S.flour==="ersa")return `Cortala en trocitos y sumala sobre la masa junto con la levadura. ${S.method==="espiral"?"Lento 2–3 minutos":"Apretá y plegá 2–3 minutos"} hasta que se integre.`+fria;
+  return S.method==="espiral"?`Cortala en trocitos y sumalos al agua con la levadura. Lento 2 minutos hasta que se deshagan.`+fria:`Cortala en trocitos y deshacelos en el agua con los dedos, 1–2 minutos, hasta que queden pedacitos chicos. Después seguí con la harina.`+fria;},min:2};
+const APRETTO={id:"ap",tm:()=>"~"+fT(PL.fridgeIn),t:"Apretto: bollos tapados en la cocina",ill:"cajas",d:()=>`Sin heladera: los bollos quedan tapados a temperatura ambiente hasta las ${fT(PL.bake)}, unos ${PL.A} minutos. Si antes se ven muy inflados y con burbujas grandes, adelantá el horno y empezá a hornear.`,min:()=>PL.A};
+function dayOneSteps(L){
+  if(C.oldG>0){const i=L.findIndex(x=>["e3","m3","x2"].includes(x.id));if(i>=0)L=[...L.slice(0,i+1),OLD,...L.slice(i+1)];}
+  if(PL.amb)L=L.map(x=>x.id==="m15"||x.id==="e13"?APRETTO:x).filter(x=>x.id!=="p5");
+  return L;
+}
 const SECTIONS=[
- {id:"prep",title:"Antes de amasar",when:()=>"Antes de las "+fT(PL.st),steps:[
+ {id:"prep",title:"Antes de amasar",when:()=>"Antes de las "+fT(PL.st),get steps(){return PL.amb?this.list.filter(x=>x.id!=="p5"):this.list;},list:[
   {id:"p1",t:()=>C.cubes?"Hielo en el freezer":"El agua",d:()=>C.cubes?`${C.cubes} ${C.cubes===1?"cubito":"cubitos"} (unos ${g(C.iceG)}). El resto (${g(C.liq)}) es ${wsrc()}${PL.disp?`, que sale a ${PL.tap} °C`:`, con ${PL.room} °C en la cocina`}: con el hielo queda a ~${C.tf} °C.`:waterText()},
   {id:"p2",t:"Ingredientes pesados",d:()=>`${g(C.flour)} de harina ${FL().short}, ${g(C.salt)} de sal fina y ${dec(C.yeast)} de ${C.yeastName}.`},
   {id:"p3",t:()=>`${C.n} lugares en cajas o tuppers aceitados, con tapa`,d:"5 cm entre bollos. Una cucharadita de aceite de oliva por caja."},
   {id:"p4",t:"Balanza y termómetro de pinchar a mano",d:()=>C.yeast<1?"La levadura pesa menos de 1 g: disolvé 10 veces esa cantidad en 100 g del agua y usá 10 g de esa mezcla.":""},
   {id:"p5",t:"Heladera medida",d:"Si marca más de 4 °C, elegí 6–8 °C en la calculadora: baja la levadura sola."}
  ]},
- {id:"d1",get title(){return S.method==="espiral"?"Amasado en la amasadora":"Amasado a mano";},when:()=>fD(PL.st),get steps(){const b=S.method==="espiral"?STEPS_ESP:this.mano;return S.flour==="ersa"?ersaSteps(b):b;},mano:[
+ {id:"d1",get title(){return S.method==="espiral"?"Amasado en la amasadora":"Amasado a mano";},when:()=>fD(PL.st),get steps(){const b=S.method==="espiral"?STEPS_ESP:this.mano;return dayOneSteps(S.flour==="ersa"?ersaSteps(b):b);},mano:[
   {id:"m1",tm:()=>fT(PL.st),t:"Pesar con la tara",ill:"pesar",d:()=>`Poné el bowl vacío en la balanza y tocá tara para dejarla en 0. Pesá cada ingrediente así, uno por vez, y volvé a tarar entre uno y otro. La harina pesala aparte en otro recipiente: ${g(C.flour)}.`},
   {id:"m2",t:()=>C.cubes?"El agua con hielo, primero":"El agua primero",ill:"agua",d:()=>C.cubes?`Bowl grande sobre la balanza y tara. Poné los ${C.cubes} ${C.cubes===1?"cubito":"cubitos"} (${g(C.iceG)}) y completá con ${wsrc()} hasta llegar a ${g(C.water)} en total. El hielo cuenta como agua: siempre va pesado dentro del total, nunca por fuera. Revolvé 1–2 minutos hasta que se derrita.`:`${waterText()} Siempre va primero el líquido y después la harina: así no quedan grumos secos en el fondo.`},
   {id:"m3",t:"Disolver la levadura",ill:"levadura",d:()=>C.yeast<1?"Volcá la mezcla de levadura que preparaste (10 g) en el agua del bowl y revolvé 1 minuto.":(S.calc.yeast==="seca"?`Espolvoreá los ${dec(C.yeast)} de levadura seca sobre el agua y revolvé 1 minuto con la mano.`:`Desmenuzá los ${dec(C.yeast)} de levadura fresca con los dedos sobre el agua y revolvé 1 minuto, hasta que no queden pedacitos. El agua queda apenas turbia.`)},
@@ -486,7 +529,7 @@ const SECTIONS=[
   {id:"m14",t:"A las cajas",ill:"cajas",d:"Con el cierre hacia abajo, 5 cm entre bollos y la caja bien tapada para que no se seque la piel."},
   {id:"m15",tm:()=>"~"+fT(PL.fridgeIn),t:"A la heladera",d:()=>`Atrás y abajo, donde está más fría. Quedan ahí hasta el ${fD(PL.out)}.${PL.lvl==="caliente"||PL.lvl==="muy"?" Dejá las cajas destapadas los primeros 30 minutos para que se enfríen más rápido; después tapalas.":""}`}
  ],log:{title:"Registro del amasado",fields:[["l_ini","Hora de inicio"],["l_amb","Temp. ambiente (°C)"],["l_agua","Temp. agua (°C)"],["l_masa","Temp. masa final (°C)"],["l_hel","Temp. heladera (°C)"],["l_hora","Hora a la heladera"]]}},
- {id:"d3",title:"Horneado",when:()=>fD(PL.out)+" a "+fT(PL.bake),steps:[
+ {id:"d3",title:"Horneado",when:()=>(PL.amb?fD(PL.oven):fD(PL.out))+" a "+fT(PL.bake),get steps(){return PL.amb?this.list.filter(x=>x.id!=="b1"):this.list;},list:[
   {id:"b1",tm:()=>fT(PL.out),t:"Sacar los bollos de la heladera",d:()=>`${PL.A} minutos antes de la primera pizza, calculado con ${PL.tOut} °C (${PL.outSrc})${S.flour==="ersa"?", más 30 minutos porque la ERSA necesita relajarse antes de estirar":""}. Siguen tapados, en el lugar más fresco de la cocina.`,min:()=>PL.A},
   {id:"b2",t:"Preparar los ingredientes",d:()=>`Por pizza: ${g(C.tom)} de tomate pelado triturado a mano con sal y ${g(C.mozz)} de fior di latte escurrido. Para ${C.n}: ${g(C.tom*C.n)} de tomate y ${g(C.mozz*C.n)} de queso.`},
   {id:"b3",tm:()=>fT(PL.oven),t:"Prender el Koda 16 al máximo",d:"25 a 30 minutos.",min:30},
@@ -512,23 +555,27 @@ const val=x=>typeof x==="function"?x():x;
 const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0");};
 
 function renderPlan(){
-  const rows=[["Empezás a amasar",PL.st,1],["A la heladera",PL.fridgeIn],["Sacás los bollos",PL.out],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]];
+  const rows=PL.amb?[["Empezás a amasar",PL.st,1],["Bollás (apretto en la cocina)",PL.fridgeIn],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]]:[["Empezás a amasar",PL.st,1],["A la heladera",PL.fridgeIn],["Sacás los bollos",PL.out],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]];
   $("#timeline").innerHTML=rows.map(([l,d,h])=>`<li${h?' class="hl"':""}><span>${l}</span><b>${fD(d)}</b></li>`).join("");
   $("#wxrow").innerHTML=[
     ["Al amasar",`${PL.room} °C`,PL.roomSrc],
-    ["Al sacar los bollos",`${PL.tOut} °C`,PL.outSrc],
+    [PL.amb?"Fermentación":"Al sacar los bollos",PL.amb?fmtH(PL.H):`${PL.tOut} °C`,PL.amb?"el mismo día":PL.outSrc],
     ["Agua",C.cubes?`${C.cubes} ${C.cubes===1?"cubito":"cubitos"}`:(C.warm?`~${PL.target} °C`:"Sin hielo"),C.cubes?`agua a ~${C.tf} °C`:(PL.disp?"de la expendedora":"de la canilla")],
-    ["Puntata y atemperado",`${PL.P} + ${PL.A} min`,"según el calor"]
+    [PL.amb?"Puntata y apretto":"Puntata y atemperado",`${PL.P} + ${PL.A} min`,"según el calor"]
   ].map(([k,v,s])=>`<div><span class="k">${k}</span><span class="v">${v} <small>${s}</small></span></div>`).join("");
   $("#wxsrc").textContent=`Pronóstico por hora de ${W.source}, actualizado ${W.updated}${wxLive?"":" (copia guardada en la página)"}. Para amasar se toma la hora de inicio; para sacar los bollos, 2 h antes de la primera pizza.`;
 }
+function fermHint(){
+  const t=S.bake?`Con ese horario son ${fmtH(PL.H)} de fermentación`:`${fmtH(PL.H)} de fermentación`;
+  return PL.amb?`${t}, el mismo día: a temperatura ambiente y sin heladera. Sale menos aromática y menos liviana que con frío largo, pero se come hoy. La levadura se calcula con las horas y el calor (${(C.pct*100).toLocaleString("es-PY",{maximumFractionDigits:2})}% de la harina).`:`${t} en heladera.`;
+}
 function renderFerm(){
-  $("#ferm").innerHTML=[24,48,72].map(h=>`<button type="button" class="fcard" data-ferm="${h}" aria-pressed="${S.ferm===h}"><span class="tag">${FERM[h].tag}${h===FL().rec?" · recomendada con "+FL().short:""}</span><h3>${FERM[h].t}</h3><p>${FERM[h].d}</p></button>`).join("");
+  $("#ferm").innerHTML=[24,48,72].map(h=>`<button type="button" class="fcard" data-ferm="${h}" aria-pressed="${!S.bake&&S.ferm===h}"><span class="tag">${FERM[h].tag}${h===FL().rec?" · recomendada con "+FL().short:""}</span><h3>${FERM[h].t}</h3><p>${FERM[h].d}</p></button>`).join("");
 }
 /* Capacidad de la Gastrobras GAE-10 (etiqueta): 4 kg de harina por lote, unos 7 kg de masa.
    Manda el límite que se alcance primero. */
 function maxBalls(){
-  const c=S.calc,fpb=C.flour/c.n;
+  const c=S.calc,fpb=C.flourTot/c.n;
   return Math.max(1,Math.min(Math.floor(4000/fpb),Math.floor(7000/(C.ball*1.03))));
 }
 function renderCalc(){
@@ -541,7 +588,7 @@ function renderCalc(){
   const ev=Math.round(c.n/0.6);
   $("#h_n").textContent=(c.n>=10?`En evento alcanza para unas ${ev} personas (≈0,6 pizza por persona).`:`${c.n} ${c.n===1?"pizza":"pizzas"} de ${c.size} cm.`)+(S.method==="espiral"?` Máximo por lote en la GAE-10: ${maxBalls()} bollos.`:"");
   document.querySelectorAll("[data-opt]").forEach(b=>b.setAttribute("aria-pressed",S.calc[b.dataset.opt]===b.dataset.v));
-  $("#recipe").innerHTML=[[g(C.flour),`harina ${FL().short}`],[g(C.water),C.cubes?`agua total (${c.hyd}%): ${C.iceG} g hielo + ${C.liq} g agua`:`agua (${c.hyd}%)`],[g(C.salt),"sal fina"],[dec(C.yeast),`${C.yeastName} (${S.ferm} h)`],[`${c.n} × ${C.ball}`,"bollos (g)"]]
+  $("#recipe").innerHTML=[...(C.oldG?[[g(C.oldG),`masa vieja (${S.oldDays||"?"} días)`]]:[]),[g(C.flour),`harina ${FL().short}${C.oldG?" nueva":""}`],[g(C.water),C.cubes?`agua total (${c.hyd}%): ${C.iceG} g hielo + ${C.liq} g agua`:`agua (${c.hyd}%)`],[g(C.salt),"sal fina"],[dec(C.yeast),`${C.yeastName} (${fmtH(PL.H)})`],[`${c.n} × ${C.ball}`,"bollos (g)"]]
     .map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join("");
   $("#facts").innerHTML=[`Masa total ≈ ${g(C.dough)} + 3% de merma`,`Agua a ~${C.cubes?C.tf:(C.warm?PL.target:PL.tap)} °C`,`Estirar a ${C.raw} cm`,`Por pizza: ${g(C.tom)} de tomate y ${g(C.mozz)} de queso`]
     .map(t=>`<span>${t}</span>`).join("");
@@ -553,22 +600,29 @@ function renderCalc(){
     const mx=maxBalls();
     if(c.n>mx){const k=Math.ceil(c.n/mx);al.push(["",`Pasaste el máximo de la GAE-10: entran hasta ${mx} bollos de ${C.ball} g por lote (4 kg de harina, unos 7 kg de masa). Para ${c.n} bollos hacé ${k} lotes de ${Math.ceil(c.n/k)} bollos como máximo; cada lote lleva unos ${g(r5(C.flour/k))} de harina y ${g(r5(C.water/k))} de agua.`]);}
     else if(c.n>=Math.floor(mx*0.85))al.push(["info",`Estás cerca del máximo de la GAE-10 (${mx} bollos por lote). No pases de velocidad media y fijate que el motor no se esfuerce.`]);
-    else if(C.flour<1000)al.push(["info",`Con ${g(C.flour)} de harina el gancho casi no agarra la masa: conviene 1 kg o más (unos 6 bollos).`]);
-  }else if(C.flour>2000)al.push(["info",`Son ${g(C.flour)} de harina: amasá en tandas de hasta 1–1,5 kg o usá la amasadora.`]);
+    else if(C.flourTot<1000)al.push(["info",`Con ${g(C.flourTot)} de harina el gancho casi no agarra la masa: conviene 1 kg o más (unos 6 bollos).`]);
+  }else if(C.flourTot>2000)al.push(["info",`Son ${g(C.flourTot)} de harina: amasá en tandas de hasta 1–1,5 kg o usá la amasadora.`]);
   if(PL.roomSrc.startsWith("sin"))al.push(["info","No hay pronóstico para esa hora: cargá la temperatura de tu cocina en \"Tu plan\" para afinar el agua y los tiempos."]);
   if(PL.room>=32)al.push(["",`Con ${PL.room} °C la masa se calienta rápido: amasá en el lugar más fresco o con aire acondicionado, y no te pases de los ${PL.P} minutos de puntata.`]);
   if(c.hyd>=69)al.push(["info",`Con ${c.hyd}% de agua la masa es muy húmeda para el calor de Asunción: probá primero con 62–63%.`]);
-  if(S.ferm>FL().max)al.push(["",S.flour==="ersa"?"72 h con ERSA 000: la alfa amilasa genera mucho azúcar y la pizza se quema abajo. 48 h es el tope.":"72 h es mucho para una harina de W 250: si al estirar se rompe, volvé a 48 h."]);
+  if(PL.H<3)al.push(["",`Con ${fmtH(PL.H)} no alcanza: la masa necesita al menos 3 horas para levar. Elegí una hora de comer más tarde.`]);
+  if(S.bake&&!(parse(S.bake)>parse(S.start)))al.push(["","La hora de comer tiene que ser después de la hora en que empezás a amasar."]);
+  if(PL.H>FL().max)al.push(["",S.flour==="ersa"?"72 h con ERSA 000: la alfa amilasa genera mucho azúcar y la pizza se quema abajo. 48 h es el tope.":"72 h es mucho para una harina de W 250: si al estirar se rompe, volvé a 48 h."]);
   if(S.flour==="ersa")al.push(["info","Con ERSA 000 la piedra va a 400–420 °C, no a 450: con la alfa amilasa dora más rápido. Bajá la llama apenas entra la pizza."]);
   if(S.flour==="ersa"&&c.hyd>66)al.push(["info",`Con ERSA 000, ${c.hyd}% ya es mucha agua: probá 64%.`]);
-  if(S.flour==="ersa"&&S.ferm===24)al.push(["info","Con la ERSA conviene 48 h en frío: la fermentación más larga ablanda el gluten y la masa vuelve menos al estirar."]);
+  if(S.flour==="ersa"&&!PL.amb&&PL.H<36)al.push(["info","Con la ERSA conviene 48 h en frío: la fermentación más larga ablanda el gluten y la masa vuelve menos al estirar."]);
+  {const lim=(parseFloat(S.oldDays)>5?0.15:0.2),mx=r5(lim*C.doughTot);
+   $("#h_old").textContent=C.oldG>0?`Equivale a ${g(r5(C.oF))} de harina y ${g(r5(C.oW))} de agua: ya se descuentan de la receta y la levadura baja 20%. Usá hasta ${g(mx)} (${lim*100}% de la masa).`:"Bollos que sobraron de otra tanda: suman sabor y fermentación. Hasta 20% de la masa total (15% si tiene más de 5 días).";
+   if(C.oldG>mx)al.push(["",`Es mucha masa vieja: ${Math.round(100*C.oldG/C.doughTot)}% de la masa total. ${parseFloat(S.oldDays)>5?"Con más de 5 días está muy ácida y floja":"En exceso deja la masa ácida y floja"}: usá hasta ${g(mx)}.`]);
+   if(C.oldG>0&&parseFloat(S.oldDays)>7)al.push(["",`Con ${S.oldDays} días, revisala antes: si tiene moho, manchas de colores u olor rancio, tirala. Un olor ácido o a alcohol es normal.`]);}
+  $("#h_ferm").textContent=fermHint();
   $("#h_waterT").textContent=PL.disp?`Calculado con agua a ${PL.tap} °C: ${C.cubes?`${C.cubes} ${C.cubes===1?"cubito":"cubitos"} para llegar a ~${PL.target} °C.`:(C.warm?`está más fría de lo necesario: templala a ~${PL.target} °C.`:`no hace falta hielo, la meta es ~${PL.target} °C.`)}`:"Medila con el termómetro y anotala: el hielo se calcula con esa temperatura. Vacío, se usa agua de canilla a temperatura ambiente.";
   $("#h_method").textContent=S.method==="espiral"?`Gastrobras GAE-10: hasta 4 kg de harina por tanda (unos ${Math.floor(4000/(C.flour/c.n))} bollos de ${C.ball} g). Calienta la masa unos 9 °C, así que pide agua más fría.`:"Hasta 1–1,5 kg de harina por tanda. A mano la masa se calienta unos 3 °C.";
   document.querySelectorAll("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===S.method));
   $("#h_flour").textContent=FL().hint;$("#h_hyd").textContent=FL().hydHint;
   document.querySelectorAll("[data-flour]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.flour===S.flour));
   $("#alerts").innerHTML=al.map(([k,t])=>`<p class="alert ${k}">${t}</p>`).join("");
-  $("#sub").textContent=`Masa napoletana · ${S.ferm} h en frío · ${c.n} ${c.n===1?"bollo":"bollos"} de ${C.ball} g · pizza de ${c.size} cm en el Koda 16`;
+  $("#sub").textContent=`Masa napoletana · ${fermLabel()} · ${c.n} ${c.n===1?"bollo":"bollos"} de ${C.ball} g · pizza de ${c.size} cm en el Koda 16`;
   renderPlan();
 }
 
@@ -608,7 +662,7 @@ function renderAll(){renderCalc();renderFerm();renderSections();}
 function render(){
   renderAll();
   $("#rate").innerHTML=RATE.map(r=>`<div class="rrow"><span class="lbl">${r.t}</span><div class="chips" data-r="${r.id}">`+r.o.map(([v,l,c])=>`<button type="button" class="${c}" data-v="${v}" aria-pressed="${S.rate[r.id]===v}">${l}</button>`).join("")+"</div></div>").join("");
-  $("#prueba").value=S.prueba;$("#start").value=S.start;$("#kitchen").value=S.kitchen||"";$("#waterT").value=S.waterT||"";$("#notas").value=S.notas||"";
+  $("#prueba").value=S.prueba;$("#start").value=S.start;$("#kitchen").value=S.kitchen||"";$("#waterT").value=S.waterT||"";$("#bake").value=S.bake||"";$("#old").value=S.old||"";$("#oldDays").value=S.oldDays||"";$("#notas").value=S.notas||"";
   progress();diag();
 }
 function progress(){
@@ -631,6 +685,8 @@ document.addEventListener("change",e=>{
   if(e.target.matches('.step input[type=checkbox]')){const id=e.target.id.slice(2);S.checks[id]=e.target.checked;e.target.closest(".step").classList.toggle("done",e.target.checked);progress();save();}
   else if(e.target.id==="tmasa"||e.target.id==="l_masa"){renderSections();progress();}
   else if(e.target.id==="waterT"){renderSections();progress();}
+  else if(e.target.id==="bake"){S.bake=e.target.value;save();renderAll();progress();}
+  else if(e.target.id==="old"||e.target.id==="oldDays"){renderSections();progress();}
   else if(e.target.id==="start"&&e.target.value){S.start=e.target.value;save();renderAll();}
 });
 document.addEventListener("input",e=>{
@@ -640,14 +696,16 @@ document.addEventListener("input",e=>{
   else if(t.id==="prueba"){S.prueba=t.value;save();}
   else if(t.id==="tmasa"||t.id==="l_masa"){S.fields.l_masa=t.value;save();renderCalc();const a=document.getElementById("tadvice");if(a)a.innerHTML=tempAdvice();}
   else if(t.id==="waterT"){S.waterT=t.value;save();renderCalc();}
+  else if(t.id==="old"||t.id==="oldDays"){S[t.id]=t.value;save();renderCalc();}
   else if(t.id==="kitchen"){S.kitchen=t.value;save();renderCalc();renderSections();}
 });
 document.addEventListener("click",e=>{
   if(e.target.closest("#now")){S.start=toInput(new Date());$("#start").value=S.start;save();renderAll();return;}
-  const fm=e.target.closest("[data-ferm]");if(fm){S.ferm=+fm.dataset.ferm;save();renderAll();return;}
+  const fm=e.target.closest("[data-ferm]");if(fm){S.ferm=+fm.dataset.ferm;S.bake="";$("#bake").value="";save();renderAll();progress();return;}
+  if(e.target.closest("#bakeClear")){S.bake="";$("#bake").value="";save();renderAll();progress();return;}
   const st=e.target.closest(".stepper button");if(st){const k=st.dataset.k,[lo,hi]=LIMITS[k];S.calc[k]=Math.min(hi,Math.max(lo,S.calc[k]+ +st.dataset.d));save();renderCalc();renderSections();return;}
   const me=e.target.closest("[data-method]");if(me){S.method=me.dataset.method;save();renderAll();progress();return;}
-  const fl=e.target.closest("[data-flour]");if(fl){S.flour=fl.dataset.flour;S.calc.hyd=FL().hyd;if(S.ferm>FL().max||S.flour==="ersa")S.ferm=FL().rec;save();renderAll();return;}
+  const fl=e.target.closest("[data-flour]");if(fl){S.flour=fl.dataset.flour;S.calc.hyd=FL().hyd;if(!S.bake&&(S.ferm>FL().max||S.flour==="ersa"))S.ferm=FL().rec;save();renderAll();return;}
   const op=e.target.closest("[data-opt]");if(op){S.calc[op.dataset.opt]=op.dataset.v;save();renderCalc();renderSections();return;}
   const c=e.target.closest(".chips button");if(c){const rid=c.parentElement.dataset.r;S.rate[rid]=S.rate[rid]===c.dataset.v?undefined:c.dataset.v;c.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",S.rate[rid]===b.dataset.v));save();diag();return;}
   const tb=e.target.closest(".timer");if(tb){toggleTimer(tb);return;}
@@ -670,7 +728,7 @@ function toggleTimer(b){
 
 function logText(){
   const c=S.calc,L=[];
-  L.push(`Prueba de masa Nº ${S.prueba} · amasado ${fD(PL.st)}, primera pizza ${fD(PL.bake)} · ${S.ferm} h en frío · ${S.method==="espiral"?"amasadora espiral":"a mano"}`);
+  L.push(`Prueba de masa Nº ${S.prueba} · amasado ${fD(PL.st)}, primera pizza ${fD(PL.bake)} · ${fermLabel()}${C.oldG?` · ${C.oldG} g de masa vieja (${S.oldDays||"?"} días)`:""} · ${S.method==="espiral"?"amasadora espiral":"a mano"}`);
   L.push(`Clima: ${PL.room} °C al amasar (${PL.roomSrc}), ${PL.tOut} °C al sacar los bollos (${PL.outSrc}) · puntata ${PL.P} min, atemperado ${PL.A} min`);
   L.push(`Receta: ${c.n} bollos de ${C.ball} g (pizza de ${c.size} cm, estirada a ${C.raw} cm) · ${C.flour} g harina ${FL().name}, ${C.water} g agua total (${c.hyd}%; ${C.cubes} ${C.cubes===1?"cubito":"cubitos"} = ${C.iceG} g hielo + ${C.liq} g agua), ${C.salt} g sal, ${String(C.yeast).replace(".",",")} g ${C.yeastName} · heladera ${c.fridge==="frio"?"4 °C":"6–8 °C"}`);
   SECTIONS.forEach(s=>{if(s.log)s.log.fields.forEach(([id,l])=>L.push(`${l}: ${S.fields[id]||"—"}`));});
@@ -689,7 +747,7 @@ $("#reset").addEventListener("click",e=>{
   if(!armed){armed=true;e.target.textContent="Tocá de nuevo para borrar";setTimeout(()=>{armed=false;e.target.textContent="Nueva prueba";},4000);return;}
   armed=false;e.target.textContent="Nueva prueba";
   const n=(parseInt(S.prueba,10)||0)+1;
-  S={prueba:n,flour:S.flour,method:S.method,seed5:S.seed5,checks:{},fields:{},rate:{},notas:"",ferm:S.ferm,start:toInput(nextQuarter()),kitchen:"",waterT:S.waterT||"",calc:S.calc,seed4:S.seed4};
+  S={prueba:n,flour:S.flour,method:S.method,seed5:S.seed5,checks:{},fields:{},rate:{},notas:"",ferm:S.ferm,start:toInput(nextQuarter()),kitchen:"",waterT:S.waterT||"",bake:"",old:"",oldDays:"",calc:S.calc,seed4:S.seed4,seed6:S.seed6,seed7:S.seed7};
   timers.forEach(t=>clearInterval(t.id));timers.clear();save();render();$("#msg").textContent=`Lista la prueba Nº ${n}. Poné cuándo empezás a amasar.`;
 });
 render();
