@@ -695,9 +695,10 @@ document.addEventListener("input",e=>{
   else if(t.id==="notas"){S.notas=t.value;save();}
   else if(t.id==="prueba"){S.prueba=t.value;save();}
   else if(t.id==="tmasa"||t.id==="l_masa"){S.fields.l_masa=t.value;save();renderCalc();const a=document.getElementById("tadvice");if(a)a.innerHTML=tempAdvice();}
-  else if(t.id==="waterT"){S.waterT=t.value;save();renderCalc();}
-  else if(t.id==="old"||t.id==="oldDays"){S[t.id]=t.value;save();renderCalc();}
-  else if(t.id==="kitchen"){S.kitchen=t.value;save();renderCalc();renderSections();}
+  else if(t.id==="waterT"){S.waterT=t.value;save();renderCalc();renderSections();progress();}
+  else if(t.id==="old"||t.id==="oldDays"){S[t.id]=t.value;save();renderCalc();renderSections();progress();}
+  else if(t.id==="kitchen"){S.kitchen=t.value;save();renderCalc();renderSections();progress();}
+  else if(t.id==="bake"&&t.value){S.bake=t.value;save();renderAll();progress();}
 });
 document.addEventListener("click",e=>{
   if(e.target.closest("#now")){S.start=toInput(new Date());$("#start").value=S.start;save();renderAll();return;}
