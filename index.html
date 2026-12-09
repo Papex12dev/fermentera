@@ -299,12 +299,12 @@ const LIMITS={size:[26,40],n:[1,60],hyd:[58,72],cube:[10,50]};
 const KEY="fermentera-checklist-v1";
 /* Harinas: la hidratación de partida y las horas recomendadas cambian con la fuerza de cada una. */
 const FLOURS={
- pizzuti:{name:"Molini Pizzuti tipo 0",short:"Pizzuti 0",hyd:62,rec:48,max:48,
-  hint:"Harina italiana para pizza, W 250 ± 20 (fuerza media). Aguanta bien 24 y 48 h en frío.",
-  stone:"430–450 °C",hydHint:"Con la Pizzuti y el calor de Asunción, 62%. Más agua da más alveolo, pero cuesta estirar."},
+ pizzuti:{name:"Molini Pizzuti tipo 0",short:"Pizzuti 0",hyd:63,rec:48,max:48,
+  hint:"Harina italiana para pizza, W 250 ± 20: media fuerza (11–12% de proteína) en la tabla de Del Popolo. Va 24 h a temperatura ambiente o 48 h en heladera.",
+  stone:"430–450 °C",hydHint:"63%: la receta base de Del Popolo, 630 g de agua fría por kilo de harina."},
  ersa:{name:"ERSA tipo 000",short:"ERSA 000",hyd:64,rec:48,max:48,stone:"400–420 °C",
-  hint:"Harina panadera paraguaya con 12,8 g de proteína cada 100 g (la Pizzuti tiene 10 g): es fuerte y aguanta 48 h. Trae ácido ascórbico, que vuelve la masa elástica, y alfa amilasa, que la hace dorar más rápido. Por eso con la ERSA: 64% de agua, autólisis, amasado corto, 48 h en frío, bollos sin apretar de más, 30 minutos más de atemperado y piedra a 400–420 °C.",
-  hydHint:"Con la ERSA 000, 64%: por la proteína absorbe más agua y así la masa queda más extensible. Arriba de 66% se vuelve difícil de manejar."}
+  hint:"Harina panadera paraguaya con 12,8 g de proteína cada 100 g: en la tabla de Del Popolo queda entre media fuerza (W 250) y fuerza (W 300), así que 48 h en heladera. Trae ácido ascórbico, que vuelve la masa elástica, y alfa amilasa, que la hace dorar más rápido: amasado corto, bollos sin apretar de más y piedra a 400–420 °C.",
+  hydHint:"Con la ERSA 000, 64%: por la proteína absorbe un poco más que la receta base de 63%. Arriba de 66% se vuelve difícil de manejar."}
 };
 const FL=()=>FLOURS[S.flour]||FLOURS.pizzuti;
 const pad=n=>String(n).padStart(2,"0");
@@ -320,6 +320,8 @@ if(S.seed4!=="p2"){
   S.start="2026-11-07T20:00";S.ferm=24;S.calc.hyd=62;S.seed4="p2";save();
 }
 if(!(S.ferm>0))S.ferm=48;
+/* 8/12: método Del Popolo (receta base 63%, sal 30 g/kg, levadura 5 g/kg). Ajusta la hidratación una sola vez. */
+if(S.seed8!=="popolo"){S.calc.hyd=(FLOURS[S.flour]||FLOURS.pizzuti).hyd;S.seed8="popolo";save();}
 /* 7/12: masa nueva con masa vieja de 7 días, para comer hoy a las 21:00 (una sola vez por navegador) */
 if(S.seed7!=="vieja-dic7"){
   S.prueba=(parseInt(S.prueba,10)||0)+1;S.checks={};S.fields={};S.rate={};S.notas="";
@@ -349,9 +351,9 @@ const fD=d=>`${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth()+1} · ${fT(d)}`;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 const FERM={
- 24:{tag:"Rápida",t:"24 horas",d:"Sabor suave, a pan fresco. Lleva el doble de levadura para llegar a tiempo. Se estira fácil; el borde infla bien, pero con alveolos más chicos y un dorado más parejo. Ideal para amasar la noche anterior."},
- 48:{tag:"El punto justo",t:"48 horas",d:"Más sabor, con notas lácteas y una acidez leve. Queda más liviana y digerible porque la fermentación larga desarma más almidón y gluten. Borde más aireado y con manchas de leopardo. Anda bien con la Pizzuti y con la ERSA 000."},
- 72:{tag:"Máximo sabor",t:"72 horas",d:"Sabor más complejo y ácido, masa muy extensible y liviana. Con una harina de fuerza media se puede pasar: queda floja, se rompe al estirar y dora rápido, con riesgo de quemarse abajo. Pide heladera estable a 4 °C y harina de fuerza (W 280–320) sin mejoradores: con la Pizzuti se debilita y con la ERSA 000, por la alfa amilasa, dora de más."}
+ 24:{tag:"Corta",t:"24 horas",d:"En heladera es corta para una harina W 250: Del Popolo reserva las 24 h para temperatura ambiente (18–22 °C). En frío la fermentación va el doble de lenta, así que la masa llega con sabor suave y alveolos más chicos."},
+ 48:{tag:"La de Del Popolo",t:"48 horas",d:"La que indica el curso para harina W 250 en heladera: equivale a 24 h a temperatura ambiente. Más sabor, una acidez leve y una masa más liviana y digerible. Anda bien con la Pizzuti y con la ERSA 000."},
+ 72:{tag:"Harinas fuertes",t:"72 horas",d:"Según la tabla de Del Popolo es para harina fuerte, W 350 (14–15% de proteína). Con la Pizzuti (W 250) se debilita y se rompe al estirar; con la ERSA 000, por la alfa amilasa, dora de más."}
 };
 
 /* Plan: todo sale de la hora de inicio, las horas de frío y el clima.
@@ -369,35 +371,38 @@ function plan(){
   const roomSrc=!isNaN(k)?"medida":(fcMix!=null?"pronóstico":"sin pronóstico, estimada");
   const H=fermH(),amb=H<12;
   const bake=S.bake&&parse(S.bake)>st?parse(S.bake):add(st,Math.round(H*60));
-  const ex=S.flour==="ersa"?30:0;
-  /* Mismo día: un tercio del tiempo con la masa en bloque y el resto en bollos (apretto). */
-  const P0=amb?clamp(Math.round((H*60-45-ex)*0.35/15)*15,30,120):(room<=26?60:room<=30?45:30);
-  const fcOut=tempAt(add(bake,-120));
+  const MIX=30,BOL=15;
+  /* Del Popolo: activación 40–60 min a temperatura ambiente (la fase más importante), puntata con la masa
+     en bloque (la fase más larga, en heladera) y apretto en bollos 3–4 h a temperatura ambiente.
+     El curso calcula para 18–22 °C: con más calor, los tiempos a temperatura ambiente se acortan. */
+  const act0=room<=22?60:room<=26?50:40;
+  const fcOut=tempAt(add(bake,-210));
   const tOut=fcOut!=null?fcOut:room;
-  const A0=(tOut<=22?150:tOut<=26?120:tOut<=30?90:60)+(S.flour==="ersa"?30:0);
-  /* Temperatura final de la masa (meta 23–24 °C): si salió caliente, fermenta más rápido
-     y se acorta la puntata y el atemperado; si salió fría, se alargan. */
+  const A0=tOut<=22?240:tOut<=26?210:180;
+  /* Temperatura final de la masa (meta 23–24 °C): caliente fermenta más rápido, fría más lento. */
   const dt=parseFloat(String(S.fields.l_masa||"").replace(",","."));
-  let P=P0,A=A0,lvl=null;
+  let P=act0,A=A0,lvl=null;
   if(!isNaN(dt)&&dt>5&&dt<40){
-    if(dt<=22){P=P0+15;A=A0+30;lvl="fria";}
+    if(dt<=22){P=act0+15;A=A0+30;lvl="fria";}
     else if(dt<25){lvl="ok";}
-    else if(dt<27){P=Math.min(P0,30);lvl="tibia";}
-    else if(dt<29){P=15;A=Math.max(45,A0-30);lvl="caliente";}
-    else{P=0;A=Math.max(45,A0-60);lvl="muy";}
+    else if(dt<27){P=Math.min(act0,40);lvl="tibia";}
+    else if(dt<29){P=30;A=A0-30;lvl="caliente";}
+    else{P=20;A=A0-60;lvl="muy";}
   }
-  const fridgeIn=add(st,45+ex+P);
-  if(amb)A=Math.max(0,Math.round((bake-fridgeIn)/60000));
-  const out=amb?fridgeIn:add(bake,-A),oven=add(bake,-30);
-  /* Fricción: a mano la masa sube ~3 °C; la amasadora espiral la calienta ~9 °C. */
+  const fridgeIn=add(st,MIX+P);
+  /* Mismo día: lo que queda se reparte entre puntata (en la cocina) y apretto. */
+  if(amb)A=clamp(Math.round((H*60-MIX-P-BOL)*0.5/15)*15,45,A);
+  const out=add(bake,-(A+BOL)),oven=add(bake,-30);
+  const puntataH=(out-fridgeIn)/3.6e6;
+  /* Agua: fría a 4–10 °C como pide Del Popolo, afinada con la fricción (a mano ~3 °C, amasadora ~9 °C). */
   const F=S.method==="espiral"?9:3;
-  const target=clamp(Math.round(69-2*room-F),2,20);
-  /* Agua de partida: la de la expendedora si está medida; si no, canilla a temperatura ambiente. */
+  const target=clamp(Math.round(69-2*room-F),4,10);
   const wm=parseFloat(String(S.waterT||"").replace(",","."));
   const disp=!isNaN(wm)&&wm>0&&wm<40;
   const tap=disp?Math.round(wm*2)/2:clamp(Math.round(room),18,32);
-  return {st,room,roomSrc,disp,H,amb,F,P,P0,A0,dt,lvl,fridgeIn,bake,tOut,outSrc:fcOut!=null?"pronóstico":"estimada",A,out,oven,target,tap};
+  return {st,room,roomSrc,disp,H,amb,F,P,A0,dt,lvl,fridgeIn,bake,tOut,outSrc:fcOut!=null?"pronóstico":"estimada",A,out,oven,target,tap,puntataH};
 }
+const fmtMin=m=>m>=60?fmtH(m/60):`${m} min`;
 let PL=plan();
 
 const r5=x=>Math.round(x/5)*5;
@@ -408,27 +413,31 @@ function calc(){
   const ball=r5(270*k);
   /* Masa vieja: bollos que sobraron. Se descuentan su harina, agua y sal de la receta. */
   const oldG=Math.max(0,parseFloat(String(S.old||"").replace(",","."))||0);
-  /* Levadura fresca sobre harina. En frío: 0,3% a 24 h, 0,15% a 48 h, 0,1% a 72 h (inversa a las horas).
-     Mismo día: 0,3% a 8 h y 24 °C; más poca hora o menos calor, más levadura. La masa vieja aporta, así que baja 20%. */
+  /* Del Popolo: 5 g de levadura fresca (o 2 g seca) por kilo de harina, para 24 h a temperatura ambiente
+     o 48 h en heladera. Con más de 48 h en frío, proporcionalmente menos. Mismo día: lo que pidan las horas
+     y el calor, nunca menos de 5 g por kilo. La masa vieja aporta, así que baja 20%. */
   const h=Math.max(2,PL.H);
-  let pct=PL.amb?0.003*Math.pow(8/h,1.5)*Math.pow(2,(24-PL.room)/8):0.003*24/clamp(h,12,96);
+  let pct=PL.amb?Math.max(0.005,0.003*Math.pow(8/h,1.5)*Math.pow(2,(24-PL.room)/8)):(h>48?0.005*48/h:0.005);
   if(oldG>0)pct*=0.8;
-  pct=clamp(pct,0.0008,0.02)*(PL.amb||c.fridge==="frio"?1:0.67);
-  const yPct=c.yeast==="seca"?pct/3:pct;
+  pct=clamp(pct,0.001,0.02)*(PL.amb||c.fridge==="frio"?1:0.67);
+  const yPct=c.yeast==="seca"?pct*0.4:pct;
   const doughTot=ball*c.n*1.03;                        // 3% de merma (bowl, manos)
-  const flourTot=r5(doughTot/(1+c.hyd/100+0.028+yPct));
-  const oF=oldG/(1+c.hyd/100+0.028),oW=oF*c.hyd/100,oS=oF*0.028;
+  const flourTot=r5(doughTot/(1+c.hyd/100+0.03+yPct));
+  const oF=oldG/(1+c.hyd/100+0.03),oW=oF*c.hyd/100,oS=oF*0.03;
   const flour=Math.max(0,r5(flourTot-oF));
   const yeast=Math.max(0.1,Math.round(flourTot*yPct*10)/10);
   const water=Math.max(0,r5(flourTot*c.hyd/100-oW));
   /* Hielo: cuenta dentro del agua total; derretir 1 g de hielo enfría como 80 g·°C. */
   let iceG=PL.tap>PL.target?water*(PL.tap-PL.target)/(PL.tap+80):0;
-  const cubes=Math.round(iceG/c.cube);iceG=Math.min(cubes*c.cube,water);
+  let cubes=Math.round(iceG/c.cube);
+  /* Que el redondeo de cubitos no deje el agua más fría de lo que pide la meta. */
+  if(cubes>0&&water&&((water-cubes*c.cube)*PL.tap-cubes*c.cube*80)/water<PL.target-1)cubes--;
+  iceG=Math.min(cubes*c.cube,water);
   const liq=water-iceG;
   const tf=water?Math.round((liq*PL.tap-iceG*80)/water):PL.tap;
-  return {size:c.size,raw,n:c.n,hyd:c.hyd,ball,flour,flourTot,doughTot:Math.round(ball*c.n),oldG,oF,oW,water,salt:Math.max(0,Math.round(flourTot*0.028-oS)),yeast,pct,
+  return {size:c.size,raw,n:c.n,hyd:c.hyd,ball,flour,flourTot,doughTot:Math.round(ball*c.n),oldG,oF,oW,water,salt:Math.max(0,Math.round(flourTot*0.03-oS)),yeast,pct,
     yeastName:c.yeast==="seca"?"levadura seca instantánea":"levadura fresca",
-    t1:r5(flour/3),t3:flour-2*r5(flour/3),dough:Math.round(ball*c.n),
+    t1:r5(flour/3),t3:flour-2*r5(flour/3),t90:r5(flour*0.9),t10:flour-r5(flour*0.9),dough:Math.round(ball*c.n),
     tom:r5(80*k),mozz:r5(120*k),cubes,iceG,liq,tf,warm:PL.target>PL.tap+1};
 }
 let C=calc();
@@ -461,76 +470,45 @@ const ILL={
  girar:()=>svg(`<path class="oven" d="M8 94V34Q8 10 34 10H126Q152 10 152 34V94Z"/><path class="flame" d="M22 30q7-12 14 0q7-14 14 0q7-12 14 0q7-14 14 0q7-12 14 0q7-14 14 0q7-12 14 0q7-14 14 0q7-12 14 0z"/><ellipse class="dough" cx="80" cy="68" rx="40" ry="14"/><ellipse class="sauce" cx="80" cy="68" rx="30" ry="9"/><path class="arw2" d="M40 52A44 16 0 0 1 120 52"/><text class="ovtx" x="80" y="90" text-anchor="middle">${C.size>=38?"girar cada 10–15 s":"girar cada 15–20 s"}</text>`)
 };
 
-/* Amasado con la amasadora espiral Gastrobras GAE-10 (hasta 4 kg de harina, 0–240 rpm). */
-const STEPS_ESP=[
-  {id:"e1",tm:()=>fT(PL.st),t:"Pesar con la tara",ill:"pesar",d:()=>`Con la máquina apagada. Pesá la harina aparte en otro recipiente: ${g(C.flour)}. El resto lo pesás directo en la batea, tarando entre ingrediente e ingrediente.`},
-  {id:"e2",t:()=>C.cubes?"El agua con hielo en la batea":"El agua en la batea",ill:"agua",d:()=>C.cubes?`Batea sobre la balanza, o pesá aparte y volcá. ${C.cubes} ${C.cubes===1?"cubito":"cubitos"} (${g(C.iceG)}) + ${wsrc()} hasta ${g(C.water)} en total. La amasadora calienta la masa más que las manos, por eso el agua va más fría: revolvé hasta que se derrita el hielo.`:`${waterText()} Va primero el líquido y después la harina.`},
-  {id:"e3",t:"Disolver la levadura",ill:"levadura",d:()=>C.yeast<1?"Volcá la mezcla de levadura que preparaste (10 g) en el agua. Prendé en lento (dial en ~60–80 rpm) 1 minuto.":`${S.calc.yeast==="seca"?"Espolvoreá":"Desmenuzá"} los ${dec(C.yeast)} de ${C.yeastName} en el agua. Prendé en lento (dial en ~60–80 rpm) 1 minuto.`,min:1},
-  {id:"e4",t:"La harina, de a poco y en lento",ill:"espiral",d:()=>`Con la máquina en lento (~80–100 rpm), agregá unos ${g(r5(C.flour*0.9))} de harina de a puñados, en 2–3 minutos. Queda una papilla espesa.`,min:3},
-  {id:"e5",t:"La sal",ill:"sal",d:()=>`Sumá los ${g(C.salt)} de sal y seguí 1 minuto en lento.`,min:1},
-  {id:"e6",t:"El resto de la harina",ill:"espiral",d:()=>`Agregá lo que queda (${g(C.flour-r5(C.flour*0.9))}) y seguí en lento 2–3 minutos, hasta que no quede harina suelta. Si se junta harina en el fondo o en las paredes, apagá y raspá con la rasqueta: nunca metas la mano con la máquina andando.`,min:3},
-  {id:"e7",t:"Amasar en velocidad media",ill:"espiral",d:"Subí a ~160–180 rpm durante 6 a 8 minutos, hasta que la masa se despegue de la batea, quede lisa y se enrosque en el gancho. No uses la velocidad máxima: calienta y rompe la masa.",min:8},
-  {id:"e8",t:"Prueba de la ventana y temperatura",ill:"ventana",d:"Apagá. Estirá un trocito: tiene que quedar fino y translúcido sin romperse; si no, 1–2 minutos más en media. Pinchá la masa con el termómetro: la meta es 23–24 °C. Anotala acá abajo: Fermentera ajusta la puntata y los horarios.",extra:"temp"},
-  {id:"e10",t:()=>PL.P?`Puntata: ${PL.P} minutos tapada`:"Sin puntata: bollá enseguida",ill:"reposo",d:()=>`Apagá la máquina y dejá la masa entera en el bol de la amasadora, tapada con un repasador húmedo. Es el único reposo antes de bollar: con la amasadora no se vuelve a amasar. Con ${PL.room} °C en la cocina alcanza con ${PL.P0} minutos: con más calor fermenta más rápido.${PL.P!==PL.P0?` La masa salió a ${PL.dt} °C, así que la puntata queda en ${PL.P} minutos.`:""}`,min:()=>PL.P},
-  {id:"e11",t:()=>`Bollar ${C.n} × ${g(C.ball)}`,ill:"bollar",d:()=>`Apagá la máquina, volcá la masa a la mesada y cortá porciones con la rasqueta y pesalas: ${g(C.ball)} cada una. Para cada bollo, estirá la superficie hacia abajo con las dos manos y cerrá la masa por debajo con un pellizco. Después hacelo rodar sobre la mesada, con las manos en forma de taza, hasta que quede tenso y liso.${S.flour==="ersa"?" Con la ERSA, firmes pero sin apretar de más: si la superficie se rasga, ya está demasiado tenso.":""}`},
-  {id:"e12",t:"A las cajas",ill:"cajas",d:"Con el cierre hacia abajo, 5 cm entre bollos y la caja bien tapada para que no se seque la piel."},
-  {id:"e13",tm:()=>"~"+fT(PL.fridgeIn),t:"A la heladera",d:()=>`Atrás y abajo, donde está más fría. Quedan ahí hasta el ${fD(PL.out)}.${PL.lvl==="caliente"||PL.lvl==="muy"?" Dejá las cajas destapadas los primeros 30 minutos para que se enfríen más rápido; después tapalas.":""}`}
-];
-/* ERSA 000: autólisis (harina + agua 30 min), levadura y sal después, y amasado corto para no endurecer el gluten. */
-const X={
- x0:{id:"x0",t:"Separá 50 g del agua",d:()=>`De los ${g(C.water)} de agua, separá 50 g en un vaso: ahí vas a disolver la levadura después de la autólisis.`},
- x1:{id:"x1",t:"Autólisis: solo harina y agua",ill:"espiral",d:()=>`Con la máquina en lento, volcá toda la harina (${g(C.flour)}) de a poco y mezclá 2 minutos, solo hasta que no quede harina seca. Apagá, tapá el bol y dejá reposar 30 minutos: el gluten se arma solo, sin tensarse, y la masa queda más extensible.`,min:30},
- x1h:{id:"x1h",t:"Autólisis: solo harina y agua",ill:"harina3",d:()=>`Volcá toda la harina (${g(C.flour)}) sobre el agua y mezclá con la mano 2–3 minutos, solo hasta que no quede harina seca. Tapá y dejá reposar 30 minutos: el gluten se arma solo, sin tensarse, y la masa queda más extensible.`,min:30},
- x2:{id:"x2",t:"La levadura",ill:"levadura",d:()=>`${S.calc.yeast==="seca"?"Disolvé":"Desmenuzá"} los ${dec(C.yeast)} de ${C.yeastName} en los 50 g de agua que separaste y volcalos sobre la masa. ${S.method==="espiral"?"Lento 2 minutos, hasta que se absorba.":"Apretá la masa con los dedos hasta que se absorba."}`,min:2},
- x3h:{id:"x3h",t:"La sal",ill:"sal",d:()=>`Espolvoreá los ${g(C.salt)} de sal sobre la masa y apretá y plegá 1–2 minutos hasta incorporarla.`},
- x4:{id:"x4",t:"Velocidad media, solo 3–4 minutos",ill:"espiral",d:"Subí a ~160–180 rpm solo 3–4 minutos, hasta que la masa esté lisa. Con la ERSA no busques una ventana perfecta: el gluten ya es fuerte y si amasás de más la masa queda elástica y vuelve al estirar.",min:4},
- x4h:{id:"x4h",t:"Amasar 8–10 minutos",ill:"amasar",d:"Empujá con el talón de la mano, plegá y girá un cuarto de vuelta. Cortá apenas esté lisa: con la ERSA, amasar de más deja la masa elástica y vuelve al estirar.",min:10}
-};
-function ersaSteps(base){
-  const by=id=>base.find(x=>x.id===id);
-  const ids=S.method==="espiral"
-    ?["e1","e2","x0","x1","x2","e5","x4","e8","e10","e11","e12","e13"]
-    :["m1","m2","x0","x1h","x2","x3h","x4h","m9","m11","m12","m13","m14","m15"];
-  return ids.map(id=>X[id]||by(id)).filter(Boolean);
-}
-/* Masa vieja: va con la levadura. Mismo día: los bollos quedan en la cocina en vez de la heladera. */
-const OLD={id:"o1",t:()=>`La masa vieja: ${g(C.oldG)}`,ill:"levadura",d:()=>{
-  const fria=" Si viene fría de la heladera, mejor: ayuda a que la masa no se caliente.";
-  if(S.flour==="ersa")return `Cortala en trocitos y sumala sobre la masa junto con la levadura. ${S.method==="espiral"?"Lento 2–3 minutos":"Apretá y plegá 2–3 minutos"} hasta que se integre.`+fria;
-  return S.method==="espiral"?`Cortala en trocitos y sumalos al agua con la levadura. Lento 2 minutos hasta que se deshagan.`+fria:`Cortala en trocitos y deshacelos en el agua con los dedos, 1–2 minutos, hasta que queden pedacitos chicos. Después seguí con la harina.`+fria;},min:2};
-const APRETTO={id:"ap",tm:()=>"~"+fT(PL.fridgeIn),t:"Apretto: bollos tapados en la cocina",ill:"cajas",d:()=>`Sin heladera: los bollos quedan tapados a temperatura ambiente hasta las ${fT(PL.bake)}, unos ${PL.A} minutos. Si antes se ven muy inflados y con burbujas grandes, adelantá el horno y empezá a hornear.`,min:()=>PL.A};
-function dayOneSteps(L){
-  if(C.oldG>0){const i=L.findIndex(x=>["e3","m3","x2"].includes(x.id));if(i>=0)L=[...L.slice(0,i+1),OLD,...L.slice(i+1)];}
-  if(PL.amb)L=L.map(x=>x.id==="m15"||x.id==="e13"?APRETTO:x).filter(x=>x.id!=="p5");
-  return L;
-}
+/* Pasos según Del Popolo: agua fría, sal disuelta, harina, levadura, amasado, activación,
+   puntata en bloque (en heladera) y apretto en bollos. */
+const ESP=()=>S.method==="espiral";
+const ERSA=()=>S.flour==="ersa";
+const recip=()=>ESP()?"bol de la amasadora":"bowl";
+function stepsMix(){return [
+  {id:"k1",tm:()=>fT(PL.st),t:"Pesar con la tara",ill:"pesar",d:()=>`Poné el ${recip()} en la balanza y tocá tara. Pesá cada ingrediente por separado, tarando entre uno y otro. La harina, aparte: ${g(C.flour)}.`},
+  {id:"k2",t:()=>C.cubes?"El agua fría, con hielo":"El agua fría",ill:"agua",d:()=>`Del Popolo la pide a 4–10 °C. ${waterText()} Separá 50 g en un vaso para la levadura y volcá el resto en el ${recip()}.`},
+  {id:"k3",t:"La sal, disuelta en el agua",ill:"sal",d:()=>`Disolvé los ${g(C.salt)} de sal en el agua${ESP()?", con la máquina en lento":", revolviendo con la mano"}. Va primero porque le da fuerza a los puentes de gluten.`},
+  ...(C.oldG>0?[{id:"o1",t:()=>`La masa vieja: ${g(C.oldG)}`,ill:"levadura",d:()=>`Cortala en trocitos y deshacela en el agua salada, ${ESP()?"en lento 2 minutos":"con los dedos 1–2 minutos"}. Si viene fría de la heladera, mejor: ayuda a que la masa no se caliente.`,min:2}]:[]),
+  {id:"k4",t:"La harina, de a poco",ill:ESP()?"espiral":"harina1",d:()=>ESP()?`Con la máquina en lento (~80–100 rpm), agregá unos ${g(C.t90)} de harina de a puñados, en 2–3 minutos.`:`Agregá unos ${g(C.t90)} de harina de a puñados, revolviendo con la mano en forma de garra, hasta tener una masa espesa y despareja.`,min:3},
+  {id:"k5",t:"La levadura",ill:"levadura",d:()=>`${S.calc.yeast==="seca"?"Disolvé":"Desmenuzá"} los ${dec(C.yeast)} de ${C.yeastName} en los 50 g de agua que separaste y sumalos a la masa. ${ESP()?"Lento 1–2 minutos":"Apretá la masa con los dedos"} hasta que se absorba.`,min:2},
+  {id:"k6",t:"El resto de la harina",ill:ESP()?"espiral":"harina3",d:()=>`Sumá lo que queda (${g(C.t10)}) hasta que no quede harina suelta. ${ESP()?"Lento 2–3 minutos. Si se junta harina en las paredes, apagá y raspá con la rasqueta: nunca metas la mano con la máquina andando.":"Juntá desde los bordes hacia el centro hasta que se despegue del bowl."}`,min:3},
+  {id:"k7",t:()=>ESP()?(ERSA()?"Velocidad media, solo 3–4 minutos":"Amasar en velocidad media, 6–8 minutos"):(ERSA()?"Amasar a mano 8–10 minutos":"Amasar a mano 10–12 minutos"),ill:ESP()?"espiral":"amasar",
+   d:()=>ESP()?`Subí a ~160–180 rpm${ERSA()?" solo 3–4 minutos: con la ERSA el gluten ya es fuerte y si amasás de más la masa vuelve al estirar":""}, hasta que la masa se despegue del bol, quede lisa y se enrosque en el gancho. Nunca a velocidad máxima: calienta y rompe la masa.`:`Volcala a la mesada limpia, sin harina abajo. Empujá con el talón de la mano, plegá hacia vos y girá un cuarto de vuelta, con ritmo. Al principio se pega: raspá con la rasqueta, no agregues harina. ${ERSA()?"Con la ERSA, cortá apenas esté lisa.":"Si se pega mucho, tapala 10 minutos y seguí."}`,
+   min:()=>ESP()?(ERSA()?4:8):(ERSA()?10:12)},
+  {id:"k8",t:"Prueba de la ventana y temperatura",ill:"ventana",d:"Estirá un trocito: tiene que quedar fino y translúcido sin romperse. Pinchá la masa con el termómetro: la meta es 23–24 °C. Anotala acá abajo: Fermentera ajusta la activación y los horarios.",extra:"temp"},
+  {id:"k9",t:()=>`Activación: ${PL.P} minutos tapada`,ill:"reposo",d:()=>`La masa entera, tapada con un repasador húmedo, a temperatura ambiente. Para Del Popolo es la fase más importante: arranca la fermentación. Ideal a 18–22 °C; con ${PL.room} °C en la cocina, ${PL.P} minutos.`,min:()=>PL.P},
+  {id:"k10",tm:()=>fT(PL.fridgeIn),t:()=>PL.amb?"Puntata: el bloque sigue en la cocina":"Puntata: el bloque a la heladera",ill:"cajas",
+   d:()=>PL.amb?`Sin heladera: la masa entera sigue tapada en la cocina hasta las ${fT(PL.out)}, unos ${Math.max(0,Math.round(PL.puntataH*60))} minutos.`:`Pasá la masa entera, sin bollar, a un recipiente aceitado con tapa y lugar para que duplique. A la heladera, atrás y abajo, hasta el ${fD(PL.out)}: unas ${Math.round(PL.puntataH)} h. Es la fase más larga: en frío la fermentación va el doble de lenta y gana sabor.${PL.lvl==="caliente"||PL.lvl==="muy"?" Dejá la tapa apoyada, sin cerrar, los primeros 30 minutos para que se enfríe más rápido.":""}`}
+];}
+function stepsBall(){return [
+  {id:"a1",tm:()=>fT(PL.out),t:()=>PL.amb?"Volcá el bloque a la mesada":"Sacá el bloque de la heladera",ill:"bollar",d:()=>PL.amb?"Volcalo con cuidado sobre la mesada apenas enharinada, sin desgasificarlo de más.":"Volcalo enseguida sobre la mesada apenas enharinada: frío se corta y se bolla mejor. No esperes a que se atempere."},
+  {id:"a2",t:()=>`Bollar ${C.n} × ${g(C.ball)}`,ill:"bollar",d:()=>`Cortá porciones con la rasqueta y pesalas: ${g(C.ball)} cada una. Estirá la superficie hacia abajo con las dos manos, cerrá por debajo con un pellizco y hacelo rodar con las manos en forma de taza hasta que quede liso.${ERSA()?" Con la ERSA, firmes pero sin apretar de más: si la superficie se rasga, ya está muy tenso.":""}`},
+  {id:"a3",t:"A las cajas",ill:"cajas",d:"Con el cierre hacia abajo, 5 cm entre bollos y la caja tapada para que no se seque la piel."},
+  {id:"a4",t:()=>`Apretto: ${fmtMin(PL.A)} en la cocina`,ill:"reposo",d:()=>`Los bollos tapados a temperatura ambiente hasta que estires, a las ${fT(PL.bake)}. Del Popolo indica 3–4 h a 18–22 °C${PL.tOut>22?`; con ${PL.tOut} °C se acorta`:""}. Están listos cuando se ven relajados e inflados y, al apretarlos, la marca vuelve despacio.`,min:()=>PL.A}
+];}
 const SECTIONS=[
- {id:"prep",title:"Antes de amasar",when:()=>"Antes de las "+fT(PL.st),get steps(){return PL.amb?this.list.filter(x=>x.id!=="p5"):this.list;},list:[
-  {id:"p1",t:()=>C.cubes?"Hielo en el freezer":"El agua",d:()=>C.cubes?`${C.cubes} ${C.cubes===1?"cubito":"cubitos"} (unos ${g(C.iceG)}). El resto (${g(C.liq)}) es ${wsrc()}${PL.disp?`, que sale a ${PL.tap} °C`:`, con ${PL.room} °C en la cocina`}: con el hielo queda a ~${C.tf} °C.`:waterText()},
-  {id:"p2",t:"Ingredientes pesados",d:()=>`${g(C.flour)} de harina ${FL().short}, ${g(C.salt)} de sal fina y ${dec(C.yeast)} de ${C.yeastName}.`},
-  {id:"p3",t:()=>`${C.n} lugares en cajas o tuppers aceitados, con tapa`,d:"5 cm entre bollos. Una cucharadita de aceite de oliva por caja."},
-  {id:"p4",t:"Balanza y termómetro de pinchar a mano",d:()=>C.yeast<1?"La levadura pesa menos de 1 g: disolvé 10 veces esa cantidad en 100 g del agua y usá 10 g de esa mezcla.":""},
-  {id:"p5",t:"Heladera medida",d:"Si marca más de 4 °C, elegí 6–8 °C en la calculadora: baja la levadura sola."}
- ]},
- {id:"d1",get title(){return S.method==="espiral"?"Amasado en la amasadora":"Amasado a mano";},when:()=>fD(PL.st),get steps(){const b=S.method==="espiral"?STEPS_ESP:this.mano;return dayOneSteps(S.flour==="ersa"?ersaSteps(b):b);},mano:[
-  {id:"m1",tm:()=>fT(PL.st),t:"Pesar con la tara",ill:"pesar",d:()=>`Poné el bowl vacío en la balanza y tocá tara para dejarla en 0. Pesá cada ingrediente así, uno por vez, y volvé a tarar entre uno y otro. La harina pesala aparte en otro recipiente: ${g(C.flour)}.`},
-  {id:"m2",t:()=>C.cubes?"El agua con hielo, primero":"El agua primero",ill:"agua",d:()=>C.cubes?`Bowl grande sobre la balanza y tara. Poné los ${C.cubes} ${C.cubes===1?"cubito":"cubitos"} (${g(C.iceG)}) y completá con ${wsrc()} hasta llegar a ${g(C.water)} en total. El hielo cuenta como agua: siempre va pesado dentro del total, nunca por fuera. Revolvé 1–2 minutos hasta que se derrita.`:`${waterText()} Siempre va primero el líquido y después la harina: así no quedan grumos secos en el fondo.`},
-  {id:"m3",t:"Disolver la levadura",ill:"levadura",d:()=>C.yeast<1?"Volcá la mezcla de levadura que preparaste (10 g) en el agua del bowl y revolvé 1 minuto.":(S.calc.yeast==="seca"?`Espolvoreá los ${dec(C.yeast)} de levadura seca sobre el agua y revolvé 1 minuto con la mano.`:`Desmenuzá los ${dec(C.yeast)} de levadura fresca con los dedos sobre el agua y revolvé 1 minuto, hasta que no queden pedacitos. El agua queda apenas turbia.`)},
-  {id:"m4",t:"Primer tercio de harina: la papilla",ill:"harina1",d:()=>`Agregá ${g(C.t1)} de harina en lluvia, de a puñados, mientras revolvés en círculos con la mano abierta o una cuchara de madera. Seguí hasta tener una papilla lisa, como una crema espesa, sin grumos.`,min:2},
-  {id:"m5",t:"La sal",ill:"sal",d:()=>`Espolvoreá los ${g(C.salt)} de sal sobre la papilla y mezclá 1 minuto hasta que se disuelva. Va recién ahora: si toca la levadura directo, la frena.`},
-  {id:"m6",t:"Segundo tercio de harina",ill:"harina2",d:()=>`Sumá otros ${g(C.t1)}, de a puñados, mezclando con la mano en forma de garra en círculos. Queda una masa pegajosa y despareja: está bien así.`},
-  {id:"m7",t:"Último tercio: hasta que se despegue",ill:"harina3",d:()=>`Agregá el resto (${g(C.t3)}) de a poco. Juntá la masa desde los bordes hacia el centro y apretala contra el bowl, hasta que se despegue de las paredes y no quede harina suelta. Son 3 a 4 minutos.`,min:4},
-  {id:"m8",t:"Volcar a la mesada y amasar",ill:"amasar",d:()=>C.flour>2000?"Con más de 2 kg de harina, dividí la masa en dos y amasá cada mitad. Técnica: empujá con el talón de la mano hacia adelante, plegá la masa hacia vos, girala un cuarto de vuelta y repetí.":"Mesada limpia y sin harina abajo. Empujá la masa con el talón de la mano hacia adelante, plegala hacia vos, girala un cuarto de vuelta y repetí, con ritmo. Al principio se pega: no agregues harina, raspá con la rasqueta. Si se pega mucho, tapala 10 minutos y seguí. En 10 a 12 minutos queda lisa.",min:12},
-  {id:"m9",t:"Prueba de la ventana",ill:"ventana",d:"Cortá un trocito y estiralo despacio entre los dedos. Si se pone fino y translúcido sin romperse, está lista. Si se rompe enseguida, amasá 2–3 minutos más."},
-  {id:"m10",t:"Reposo de 15 minutos y 2 minutos más de amasado",ill:"reposo",d:"Tapala con el bowl dado vuelta o un repasador húmedo. Después de amasar de nuevo queda sedosa y brillante.",min:15},
-  {id:"m11",t:"Medir la temperatura de la masa",d:"Pinchá el centro con el termómetro. La meta es 23–24 °C.",extra:"temp"},
-  {id:"m12",t:()=>PL.P?`Puntata: ${PL.P} minutos tapada`:"Sin puntata: bollá enseguida",ill:"reposo",d:()=>`Masa entera en el bowl, tapada, a temperatura ambiente. Con ${PL.room} °C en la cocina alcanza con ${PL.P0} minutos: con más calor fermenta más rápido.${PL.P!==PL.P0?` La masa salió a ${PL.dt} °C, así que la puntata queda en ${PL.P} minutos.`:""}`,min:()=>PL.P},
-  {id:"m13",t:()=>`Bollar ${C.n} × ${g(C.ball)}`,ill:"bollar",d:()=>`Cortá porciones con la rasqueta y pesalas: ${g(C.ball)} cada una. Para cada bollo, estirá la superficie hacia abajo con las dos manos y cerrá la masa por debajo con un pellizco. Después hacelo rodar sobre la mesada, con las manos en forma de taza, hasta que quede tenso y liso.${S.flour==="ersa"?" Con la ERSA, firmes pero sin apretar de más: si la superficie se rasga, ya está demasiado tenso.":""}`},
-  {id:"m14",t:"A las cajas",ill:"cajas",d:"Con el cierre hacia abajo, 5 cm entre bollos y la caja bien tapada para que no se seque la piel."},
-  {id:"m15",tm:()=>"~"+fT(PL.fridgeIn),t:"A la heladera",d:()=>`Atrás y abajo, donde está más fría. Quedan ahí hasta el ${fD(PL.out)}.${PL.lvl==="caliente"||PL.lvl==="muy"?" Dejá las cajas destapadas los primeros 30 minutos para que se enfríen más rápido; después tapalas.":""}`}
- ],log:{title:"Registro del amasado",fields:[["l_ini","Hora de inicio"],["l_amb","Temp. ambiente (°C)"],["l_agua","Temp. agua (°C)"],["l_masa","Temp. masa final (°C)"],["l_hel","Temp. heladera (°C)"],["l_hora","Hora a la heladera"]]}},
- {id:"d3",title:"Horneado",when:()=>(PL.amb?fD(PL.oven):fD(PL.out))+" a "+fT(PL.bake),get steps(){return PL.amb?this.list.filter(x=>x.id!=="b1"):this.list;},list:[
-  {id:"b1",tm:()=>fT(PL.out),t:"Sacar los bollos de la heladera",d:()=>`${PL.A} minutos antes de la primera pizza, calculado con ${PL.tOut} °C (${PL.outSrc})${S.flour==="ersa"?", más 30 minutos porque la ERSA necesita relajarse antes de estirar":""}. Siguen tapados, en el lugar más fresco de la cocina.`,min:()=>PL.A},
+ {id:"prep",title:"Antes de amasar",when:()=>"Antes de las "+fT(PL.st),get steps(){const L=[
+  {id:"p1",t:()=>C.cubes?"Hielo en el freezer":"Agua fría",d:()=>`Del Popolo pide el agua a 4–10 °C. ${waterText()}`},
+  {id:"p2",t:"Ingredientes pesados",d:()=>`${g(C.flour)} de harina ${FL().short}, ${g(C.salt)} de sal fina y ${dec(C.yeast)} de ${C.yeastName}. Sin aceite.`},
+  {id:"p3",t:()=>PL.amb?`Cajas o tuppers con tapa para ${C.n} bollos`:`Recipiente aceitado con tapa para el bloque y cajas para ${C.n} bollos`,d:"El recipiente del bloque, con lugar para que la masa duplique. En las cajas, 5 cm entre bollos."},
+  {id:"p4",t:"Balanza y termómetro de pinchar a mano"},
+  {id:"p5",t:"Heladera medida",d:"Del Popolo trabaja el frío a 4 °C. Si la tuya marca más, elegí 6–8 °C en la calculadora: baja la levadura sola."}
+ ];return PL.amb?L.filter(x=>x.id!=="p5"):L;}},
+ {id:"d1",get title(){return ESP()?"Amasado en la amasadora":"Amasado a mano";},when:()=>fD(PL.st),get steps(){return stepsMix();},
+  log:{title:"Registro del amasado",fields:[["l_ini","Hora de inicio"],["l_amb","Temp. ambiente (°C)"],["l_agua","Temp. agua (°C)"],["l_masa","Temp. masa final (°C)"],["l_hel","Temp. heladera (°C)"],["l_hora","Hora a la heladera"]]}},
+ {id:"d2",title:"Bollado y apretto",when:()=>fD(PL.out),get steps(){return stepsBall();}},
+ {id:"d3",title:"Horneado",when:()=>fD(PL.oven)+" a "+fT(PL.bake),steps:[
   {id:"b2",t:"Preparar los ingredientes",d:()=>`Por pizza: ${g(C.tom)} de tomate pelado triturado a mano con sal y ${g(C.mozz)} de fior di latte escurrido. Para ${C.n}: ${g(C.tom*C.n)} de tomate y ${g(C.mozz*C.n)} de queso.`},
   {id:"b3",tm:()=>fT(PL.oven),t:"Prender el Koda 16 al máximo",d:"25 a 30 minutos.",min:30},
   {id:"b4",t:"Medir la piedra",d:()=>`Centro de la piedra a ${FL().stone} con el infrarrojo${S.flour==="ersa"?": con la ERSA 000 no más, porque dora rápido":""}.`},
@@ -540,7 +518,7 @@ const SECTIONS=[
   {id:"b8",t:()=>C.size>=38?"Girar cada 10–15 segundos y sacar a los 60–90":"Girar cada 15–20 segundos y sacar a los 60–90",ill:"girar",d:"Sale con el borde inflado y manchas doradas abajo."},
   {id:"b9",t:"Cepillar la piedra entre pizza y pizza",d:"Con el cepillo de bronce, sacá la sémola quemada y los restos antes de que se carbonicen."},
   {id:"b10",t:"Al terminar: quemar los restos",d:"Dejá el horno al máximo 15–30 minutos después de la última pizza. Con el horno frío, cepillá la piedra y pasale un trapo seco. Nunca agua ni detergente; las manchas oscuras son normales."}
- ],log:{title:"Registro del horneado",fields:[["l_saca","Hora que salieron los bollos"],["l_piedra","Temp. piedra (°C)"],["l_coc","Tiempo de cocción (s)"]]}}
+ ],log:{title:"Registro del horneado",fields:[["l_saca","Hora en que bollaste"],["l_piedra","Temp. piedra (°C)"],["l_coc","Tiempo de cocción (s)"]]}}
 ];
 const RATE=[
  {id:"r1",t:"Al estirar",o:[["rompe","Se rompe","bad"],["bien","Bien","good"],["encoge","Se encoge","bad"]]},
@@ -555,19 +533,20 @@ const val=x=>typeof x==="function"?x():x;
 const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0");};
 
 function renderPlan(){
-  const rows=PL.amb?[["Empezás a amasar",PL.st,1],["Bollás (apretto en la cocina)",PL.fridgeIn],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]]:[["Empezás a amasar",PL.st,1],["A la heladera",PL.fridgeIn],["Sacás los bollos",PL.out],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]];
+  const rows=PL.amb?[["Empezás a amasar",PL.st,1],["Bollás",PL.out],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]]
+    :[["Empezás a amasar",PL.st,1],["Bloque a la heladera (puntata)",PL.fridgeIn],["Sacás el bloque y bollás",PL.out],["Prendés el horno",PL.oven],["Primera pizza",PL.bake,1]];
   $("#timeline").innerHTML=rows.map(([l,d,h])=>`<li${h?' class="hl"':""}><span>${l}</span><b>${fD(d)}</b></li>`).join("");
   $("#wxrow").innerHTML=[
     ["Al amasar",`${PL.room} °C`,PL.roomSrc],
-    [PL.amb?"Fermentación":"Al sacar los bollos",PL.amb?fmtH(PL.H):`${PL.tOut} °C`,PL.amb?"el mismo día":PL.outSrc],
+    [PL.amb?"Fermentación":"Al bollar",PL.amb?fmtH(PL.H):`${PL.tOut} °C`,PL.amb?"el mismo día":PL.outSrc],
     ["Agua",C.cubes?`${C.cubes} ${C.cubes===1?"cubito":"cubitos"}`:(C.warm?`~${PL.target} °C`:"Sin hielo"),C.cubes?`agua a ~${C.tf} °C`:(PL.disp?"de la expendedora":"de la canilla")],
-    [PL.amb?"Puntata y apretto":"Puntata y atemperado",`${PL.P} + ${PL.A} min`,"según el calor"]
+    ["Activación y apretto",`${PL.P} min + ${fmtMin(PL.A)}`,"según el calor"]
   ].map(([k,v,s])=>`<div><span class="k">${k}</span><span class="v">${v} <small>${s}</small></span></div>`).join("");
-  $("#wxsrc").textContent=`Pronóstico por hora de ${W.source}, actualizado ${W.updated}${wxLive?"":" (copia guardada en la página)"}. Para amasar se toma la hora de inicio; para sacar los bollos, 2 h antes de la primera pizza.`;
+  $("#wxsrc").textContent=`Pronóstico por hora de ${W.source}, actualizado ${W.updated}${wxLive?"":" (copia guardada en la página)"}. Para amasar se toma la hora de inicio; para el apretto, la hora en que bollás.`;
 }
 function fermHint(){
   const t=S.bake?`Con ese horario son ${fmtH(PL.H)} de fermentación`:`${fmtH(PL.H)} de fermentación`;
-  return PL.amb?`${t}, el mismo día: a temperatura ambiente y sin heladera. Sale menos aromática y menos liviana que con frío largo, pero se come hoy. La levadura se calcula con las horas y el calor (${(C.pct*100).toLocaleString("es-PY",{maximumFractionDigits:2})}% de la harina).`:`${t} en heladera.`;
+  return PL.amb?`${t}, el mismo día: a temperatura ambiente y sin heladera. Del Popolo usa estos tiempos cortos solo con harinas débiles (6–12 h). Sale menos aromática y menos liviana que con frío largo, pero se come hoy. La levadura se calcula con las horas y el calor (${(C.pct*100).toLocaleString("es-PY",{maximumFractionDigits:2})}% de la harina).`:`${t} en heladera. En frío la fermentación va el doble de lenta: equivale a unas ${fmtH(PL.H/2)} a temperatura ambiente.`;
 }
 function renderFerm(){
   $("#ferm").innerHTML=[24,48,72].map(h=>`<button type="button" class="fcard" data-ferm="${h}" aria-pressed="${!S.bake&&S.ferm===h}"><span class="tag">${FERM[h].tag}${h===FL().rec?" · recomendada con "+FL().short:""}</span><h3>${FERM[h].t}</h3><p>${FERM[h].d}</p></button>`).join("");
@@ -603,8 +582,10 @@ function renderCalc(){
     else if(C.flourTot<1000)al.push(["info",`Con ${g(C.flourTot)} de harina el gancho casi no agarra la masa: conviene 1 kg o más (unos 6 bollos).`]);
   }else if(C.flourTot>2000)al.push(["info",`Son ${g(C.flourTot)} de harina: amasá en tandas de hasta 1–1,5 kg o usá la amasadora.`]);
   if(PL.roomSrc.startsWith("sin"))al.push(["info","No hay pronóstico para esa hora: cargá la temperatura de tu cocina en \"Tu plan\" para afinar el agua y los tiempos."]);
-  if(PL.room>=32)al.push(["",`Con ${PL.room} °C la masa se calienta rápido: amasá en el lugar más fresco o con aire acondicionado, y no te pases de los ${PL.P} minutos de puntata.`]);
+  if(PL.room>=32)al.push(["",`Con ${PL.room} °C la masa se calienta rápido: amasá en el lugar más fresco o con aire acondicionado, y no te pases de los ${PL.P} minutos de activación.`]);
   if(c.hyd>=69)al.push(["info",`Con ${c.hyd}% de agua la masa es muy húmeda para el calor de Asunción: probá primero con 62–63%.`]);
+  if(PL.room>22)al.push(["info",`Del Popolo calcula para una cocina a 18–22 °C. Con ${PL.room} °C, Fermentera acorta la activación y el apretto; si podés, usá el lugar más fresco o el aire acondicionado.`]);
+  if(!PL.amb&&PL.puntataH<6)al.push(["",`Así la puntata en heladera queda en ${fmtH(Math.max(0,PL.puntataH))}: muy corta. Elegí más horas o una hora de comer más tarde.`]);
   if(PL.H<3)al.push(["",`Con ${fmtH(PL.H)} no alcanza: la masa necesita al menos 3 horas para levar. Elegí una hora de comer más tarde.`]);
   if(S.bake&&!(parse(S.bake)>parse(S.start)))al.push(["","La hora de comer tiene que ser después de la hora en que empezás a amasar."]);
   if(PL.H>FL().max)al.push(["",S.flour==="ersa"?"72 h con ERSA 000: la alfa amilasa genera mucho azúcar y la pizza se quema abajo. 48 h es el tope.":"72 h es mucho para una harina de W 250: si al estirar se rompe, volvé a 48 h."]);
@@ -628,17 +609,18 @@ function renderCalc(){
 
 function tempAdvice(){
   const dt=PL.dt,lv=PL.lvl;
-  if(!lv)return `<p class="ok">Anotá la temperatura y Fermentera ajusta la puntata y los horarios. Meta: 23–24 °C.</p>`;
+  if(!lv)return `<p class="ok">Anotá la temperatura y Fermentera ajusta la activación y los horarios. Meta: 23–24 °C.</p>`;
   const d=Math.round(Math.abs(dt-24)*3);
   const extra=Math.max(1,Math.round(C.water*d/(PL.tap+80)/S.calc.cube));
-  const next=dt>=25?`<p>Para la próxima: agua unos ${d} °C más fría (alrededor de ${extra} ${extra===1?"cubito":"cubitos"} más), la harina un rato en la heladera antes${S.method==="espiral"?" y 5–6 minutos en velocidad media en vez de 8":""}.</p>`:(lv==="fria"?`<p>Para la próxima: agua unos ${d} °C más tibia (menos hielo).</p>`:"");
+  const next=dt>=25?`<p>Para la próxima: agua unos ${d} °C más fría (alrededor de ${extra} ${extra===1?"cubito":"cubitos"} más), la harina un rato en la heladera antes${S.method==="espiral"?" y menos minutos en velocidad media":""}.</p>`:(lv==="fria"?`<p>Para la próxima: agua unos ${d} °C más tibia (menos hielo).</p>`:"");
   const noIce=" No le agregues hielo ni agua fría a la masa ya hecha: lo que se ajusta es el tiempo.";
+  const cold=PL.amb?" y después dejala en el lugar más fresco de la cocina":" y el bloque a la heladera con la tapa apoyada, sin cerrar, los primeros 30 minutos";
   const msg={
-    ok:["ok",`${dt} °C: perfecto. Seguí con el plan: puntata de ${PL.P} minutos.`],
-    fria:["",`${dt} °C: quedó fría y va a fermentar más lento. La puntata pasa a ${PL.P} minutos y los bollos salen de la heladera 30 minutos antes: ${fD(PL.out)}.`],
-    tibia:["",`${dt} °C: un poco caliente. Puntata de ${PL.P} minutos como máximo y bollos a la heladera apenas los armes.`+noIce],
-    caliente:["warn",`${dt} °C: caliente, fermenta bastante más rápido. Puntata de 15 minutos como máximo, bollá enseguida y a la heladera con las cajas destapadas los primeros 30 minutos. Los bollos salen 30 minutos más tarde: ${fD(PL.out)}.`+noIce],
-    muy:["warn",`${dt} °C: muy caliente. Sin puntata: bollá ya y a la heladera, con las cajas destapadas los primeros 30 minutos. Los bollos salen 1 hora más tarde: ${fD(PL.out)}.`+noIce]
+    ok:["ok",`${dt} °C: perfecto. Activación de ${PL.P} minutos y seguí con el plan.`],
+    fria:["",`${dt} °C: quedó fría y va a fermentar más lento. La activación pasa a ${PL.P} minutos y el apretto a ${fmtMin(PL.A)}: bollás el ${fD(PL.out)}.`],
+    tibia:["",`${dt} °C: un poco caliente. Activación de ${PL.P} minutos como máximo.`+noIce],
+    caliente:["warn",`${dt} °C: caliente, fermenta bastante más rápido. Activación de solo ${PL.P} minutos${cold}. El apretto baja a ${fmtMin(PL.A)}: bollás el ${fD(PL.out)}.`+noIce],
+    muy:["warn",`${dt} °C: muy caliente. Activación de solo ${PL.P} minutos${cold}. El apretto baja a ${fmtMin(PL.A)}: bollás el ${fD(PL.out)}.`+noIce]
   }[lv];
   return `<p class="${msg[0]}">${msg[1]}</p>${next}`;
 }
@@ -730,7 +712,7 @@ function toggleTimer(b){
 function logText(){
   const c=S.calc,L=[];
   L.push(`Prueba de masa Nº ${S.prueba} · amasado ${fD(PL.st)}, primera pizza ${fD(PL.bake)} · ${fermLabel()}${C.oldG?` · ${C.oldG} g de masa vieja (${S.oldDays||"?"} días)`:""} · ${S.method==="espiral"?"amasadora espiral":"a mano"}`);
-  L.push(`Clima: ${PL.room} °C al amasar (${PL.roomSrc}), ${PL.tOut} °C al sacar los bollos (${PL.outSrc}) · puntata ${PL.P} min, atemperado ${PL.A} min`);
+  L.push(`Clima: ${PL.room} °C al amasar (${PL.roomSrc}), ${PL.tOut} °C al bollar (${PL.outSrc}) · activación ${PL.P} min, puntata ${fmtH(Math.max(0,PL.puntataH))}, apretto ${PL.A} min`);
   L.push(`Receta: ${c.n} bollos de ${C.ball} g (pizza de ${c.size} cm, estirada a ${C.raw} cm) · ${C.flour} g harina ${FL().name}, ${C.water} g agua total (${c.hyd}%; ${C.cubes} ${C.cubes===1?"cubito":"cubitos"} = ${C.iceG} g hielo + ${C.liq} g agua), ${C.salt} g sal, ${String(C.yeast).replace(".",",")} g ${C.yeastName} · heladera ${c.fridge==="frio"?"4 °C":"6–8 °C"}`);
   SECTIONS.forEach(s=>{if(s.log)s.log.fields.forEach(([id,l])=>L.push(`${l}: ${S.fields[id]||"—"}`));});
   RATE.forEach(r=>{const o=r.o.find(x=>x[0]===S.rate[r.id]);L.push(`${r.t}: ${o?o[1]:"—"}`);});
@@ -748,7 +730,7 @@ $("#reset").addEventListener("click",e=>{
   if(!armed){armed=true;e.target.textContent="Tocá de nuevo para borrar";setTimeout(()=>{armed=false;e.target.textContent="Nueva prueba";},4000);return;}
   armed=false;e.target.textContent="Nueva prueba";
   const n=(parseInt(S.prueba,10)||0)+1;
-  S={prueba:n,flour:S.flour,method:S.method,seed5:S.seed5,checks:{},fields:{},rate:{},notas:"",ferm:S.ferm,start:toInput(nextQuarter()),kitchen:"",waterT:S.waterT||"",bake:"",old:"",oldDays:"",calc:S.calc,seed4:S.seed4,seed6:S.seed6,seed7:S.seed7};
+  S={prueba:n,flour:S.flour,method:S.method,seed5:S.seed5,checks:{},fields:{},rate:{},notas:"",ferm:S.ferm,start:toInput(nextQuarter()),kitchen:"",waterT:S.waterT||"",bake:"",old:"",oldDays:"",calc:S.calc,seed4:S.seed4,seed6:S.seed6,seed7:S.seed7,seed8:S.seed8};
   timers.forEach(t=>clearInterval(t.id));timers.clear();save();render();$("#msg").textContent=`Lista la prueba Nº ${n}. Poné cuándo empezás a amasar.`;
 });
 render();
